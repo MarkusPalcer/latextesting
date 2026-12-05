@@ -41,6 +41,9 @@ LatexTesting.run(fixture: fixtures.first)
 LatexTesting.run(test: fixtures.first.tests.first)
 ```
 
+The [VS Code Test Explorer guide](vscode-test-explorer.md) describes the local
+extension for discovering and running fixtures from the Testing view.
+
 ## Runtime Requirements
 
 LatexTesting is intended to run in a TeX Live Docker container or devcontainer.

@@ -1,0 +1,20 @@
+{
+  "name": "LatexTesting Development",
+  "dockerFile": "Dockerfile",
+  "context": "..",
+  "workspaceFolder": "/workspaces/latextesting",
+  "updateRemoteUserUID": true,
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "KoichiSasada.vscode-rdbg"
+      ]
+    }
+  },
+  "postCreateCommand": "bundle install && npm --prefix vscode ci"
+}

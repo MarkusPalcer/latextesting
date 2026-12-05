@@ -11,3 +11,4 @@ implementation:
 | [Tests](assertions.md) | Check compiler logs and report automated or manual tests. |
 | [Inspecting PDFs](inspecting-pdfs.md) | Check generated PDFs with HexaPDF. |
 | [Running Tests](running-tests.md) | Run tests through a host task or the public runner API. |
+| [VS Code Test Explorer](vscode-test-explorer.md) | Discover and run fixtures from the VS Code Testing view. |

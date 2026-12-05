@@ -16,6 +16,13 @@ bundle install
 bundle exec rspec
 ```
 
+The repository includes a standalone `.devcontainer/` definition with the
+Ruby, TeX Live, and Node.js tooling. Reopen the LatexTesting repository in that
+container to develop the gem and VS Code adapter without the PnP-Prep checkout;
+container creation installs the Ruby bundle and `vscode/` npm dependencies.
+See the [VS Code adapter guide](vscode-adapter.md) for its test and packaging
+commands.
+
 The gemspec declares `hexapdf` as a runtime dependency. The framework requires
 it lazily when `generated_pdf` is first used.
 

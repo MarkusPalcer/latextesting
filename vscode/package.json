@@ -1,0 +1,66 @@
+{
+  "name": "latextesting-test-explorer",
+  "displayName": "LatexTesting Test Explorer",
+  "description": "Discover and run LatexTesting fixtures in the VS Code Testing view.",
+  "version": "0.1.0",
+  "publisher": "markuspalcer",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MarkusPalcer/latextesting.git"
+  },
+  "engines": {
+    "vscode": ">=1.80.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && mocha \"out/test/**/*.test.js\"",
+    "package": "npm run compile && vsce package --out latextesting.vsix"
+  },
+  "contributes": {
+    "configuration": {
+      "title": "LatexTesting",
+      "properties": {
+        "latextesting.projectRoot": {
+          "type": "string",
+          "default": ".",
+          "description": "Project root containing the Gemfile and LatexTesting definitions."
+        },
+        "latextesting.testRoot": {
+          "type": "string",
+          "default": "test",
+          "description": "Definition directory, relative to the project root unless absolute."
+        },
+        "latextesting.outputDir": {
+          "type": "string",
+          "default": "out",
+          "description": "LatexTesting output directory, relative to the project root unless absolute."
+        },
+        "latextesting.bundleCommand": {
+          "type": "string",
+          "default": "bundle",
+          "description": "Bundler executable used to run the Ruby bridge."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.6",
+    "@types/node": "^20.12.12",
+    "@types/vscode": "^1.80.0",
+    "@vscode/vsce": "^4.1.1",
+    "mocha": "^12.0.3",
+    "typescript": "^5.4.5"
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
+  }
+}

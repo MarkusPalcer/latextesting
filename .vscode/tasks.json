@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "LatexTesting: Compile extension",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "compile"],
+      "options": {
+        "cwd": "${workspaceFolder}/vscode"
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "LatexTesting: Test extension",
+      "type": "shell",
+      "command": "npm",
+      "args": ["test"],
+      "options": {
+        "cwd": "${workspaceFolder}/vscode"
+      },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "LatexTesting: Package VSIX",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "package"],
+      "options": {
+        "cwd": "${workspaceFolder}/vscode"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "LatexTesting: Test Ruby framework",
+      "type": "shell",
+      "command": "bundle",
+      "args": ["exec", "rspec"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

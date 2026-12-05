@@ -23,6 +23,7 @@ require_relative "latextesting/definition_context"
 require_relative "latextesting/fixture/builder"
 require_relative "latextesting/junit_report"
 require_relative "latextesting/runner"
+require_relative "latextesting/vscode_bridge"
 
 module LatexTesting
   GREEN = "\e[32m"
