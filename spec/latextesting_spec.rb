@@ -47,6 +47,112 @@ RSpec.describe LatexTesting do
     end
   end
 
+  it "runs a fixture with artifacts named by its build callback" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "custom-output.pdf"), "pdf")
+        File.write(File.join(temp_dir, "custom-output.log"), "custom diagnostic")
+        { success: true, pdf_filename: "custom-output.pdf", log_filename: "custom-output.log" }
+      end
+      fixture = create_fixture(directory, "Callback artifacts", build_callback: callback)
+      fixture.requires_log("custom diagnostic")
+
+      expect { expect(fixture.execute).to be(true) }
+        .to output(/Log contains .*PASS/).to_stdout
+      expect(File.read(File.join(directory, "Callback artifacts.pdf"))).to eq("pdf")
+    end
+  end
+
+  it "uses the built-in latexmk callback when no custom callback is supplied" do
+    Dir.mktmpdir do |directory|
+      fixture = LatexTesting::Fixture.new(
+        "Default callback",
+        output_dir: File.join(directory, "Default callback"),
+        input_dir: directory,
+        definition_file: File.join(directory, "tests.rb")
+      )
+      File.write(File.join(directory, "fixture.tex"), "")
+      fixture.file("fixture.tex")
+      fixture.test("Built-in callback") {}
+      expect(LatexTesting::BuildCallbacks).to receive(:latexmk) do |_source, temp_dir|
+        File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
+        File.write(File.join(temp_dir, "fixture.log"), "log")
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+
+      expect { expect(fixture.execute).to be(true) }.to output(/Built-in callback.*PASS/m).to_stdout
+    end
+  end
+
+  it "fails tests with a clear error for malformed callback results" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Malformed callback", build_callback: ->(*) { true })
+      test = fixture.test("Build result") {}
+
+      expect { expect(fixture.execute).to be(false) }
+        .to output(/Build result.*FAIL.*build callback.*Hash/m).to_stdout
+      expect(test.failure_message).to include("build callback")
+    end
+  end
+
+  it "rejects callback artifact paths that escape the temporary directory" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, _temp_dir|
+        { success: true, pdf_filename: "../outside.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Unsafe artifact", build_callback: callback)
+      test = fixture.test("Build result") {}
+
+      expect { expect(fixture.execute).to be(false) }
+        .to output(/Build result.*FAIL.*must stay inside the temporary output directory/m).to_stdout
+      expect(test.failure_message).to include("temporary output directory")
+    end
+  end
+
+  # rubocop:disable Metrics/BlockLength
+  it "scans and runs using explicit roots from outside the working directory" do
+    Dir.mktmpdir do |directory|
+      project_root = File.join(directory, "project")
+      unrelated_dir = File.join(directory, "unrelated")
+      definitions = File.join(project_root, "test", "standalone")
+      output_dir = File.join(project_root, "test-output")
+      FileUtils.mkdir_p([definitions, unrelated_dir])
+      File.write(File.join(definitions, "fixture.tex"), "")
+      File.write(File.join(definitions, "tests.rb"), <<~RUBY)
+        fixture "Standalone" do
+          file "fixture.tex"
+          test("Runs without the repository cwd") {}
+        end
+      RUBY
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "independent.pdf"), "pdf")
+        File.write(File.join(temp_dir, "independent.log"), "log")
+        { success: true, pdf_filename: "independent.pdf", log_filename: "independent.log" }
+      end
+      report = File.join(directory, "results.xml")
+
+      Dir.chdir(unrelated_dir) do
+        fixtures = described_class.scan(
+          definitions,
+          project_root: project_root,
+          output_dir: output_dir,
+          build_callback: callback
+        )
+        expect(fixtures.map(&:name)).to eq(["Standalone"])
+        described_class.run(
+          output: :quiet,
+          summary: false,
+          failures: false,
+          junit_report: report
+        )
+      end
+      # rubocop:enable Metrics/BlockLength
+
+      expect(File).to exist(File.join(output_dir, "test", "standalone", "tests", "Standalone.pdf"))
+      expect(File).to exist(report)
+    end
+  end
+
   it "rejects fixture names duplicated across definition files" do
     Dir.mktmpdir do |directory|
       File.write(File.join(directory, "one_tests.rb"), <<~RUBY)
@@ -105,7 +211,6 @@ RSpec.describe LatexTesting do
       expect(first).to receive(:execute).with(options, tests: [selected_test])
       expect(second).not_to receive(:execute)
       described_class.run(options, test: selected_test)
-
     end
   end
 
@@ -302,10 +407,13 @@ RSpec.describe LatexTesting do
 
   it "marks every test in a fixture failed when the build fails" do
     Dir.mktmpdir do |directory|
-      fixture = create_fixture(directory, "Build failure")
+      fixture = create_fixture(
+        directory,
+        "Build failure",
+        build_callback: ->(*) { { success: false, pdf_filename: "fixture.pdf", log_filename: "fixture.log" } }
+      )
       fixture.test("First") {}
       fixture.test("Second") {}
-      allow(fixture).to receive(:build_raw).and_return(false)
 
       expect { expect(fixture.execute).to be(false) }
         .to output(/First - .*FAIL.*Build did not pass.*Second - .*FAIL.*Build did not pass/m)
@@ -316,13 +424,13 @@ RSpec.describe LatexTesting do
 
   it "runs named log tests after an expected compilation failure" do
     Dir.mktmpdir do |directory|
-      fixture = create_fixture(directory, "Expected failure")
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "fixture.log"), "expected diagnostic")
+        { success: false, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Expected failure", build_callback: callback)
       fixture.expect_compilation_failure
       fixture.requires_log("expected diagnostic")
-      fixture.define_singleton_method(:build_raw) do |_source, temp_dir|
-        File.write(File.join(temp_dir, "fixture.log"), "expected diagnostic")
-        false
-      end
 
       expect { expect(fixture.execute).to be(true) }
         .to output(/Log contains 'expected diagnostic'.*PASS/m).to_stdout
@@ -346,7 +454,13 @@ RSpec.describe LatexTesting do
 
   it "does not reuse a previous PDF after an expected failed build" do
     Dir.mktmpdir do |directory|
-      fixture = create_fixture(directory, "Stale PDF")
+      build_succeeded = true
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "fixture.pdf"), "pdf") if build_succeeded
+        File.write(File.join(temp_dir, "fixture.log"), "expected failure") unless build_succeeded
+        { success: build_succeeded, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Stale PDF", build_callback: callback)
       fixture.manual_test("The output PDF exists")
       legacy_output_dir = File.join(directory, "Stale PDF")
       FileUtils.mkdir_p(legacy_output_dir)
@@ -360,10 +474,7 @@ RSpec.describe LatexTesting do
       expect(File.file?(File.join(legacy_output_dir, "fixture.log"))).to be(false)
 
       fixture.expect_compilation_failure
-      allow(fixture).to receive(:build_raw) do |_source, temp_dir|
-        File.write(File.join(temp_dir, "fixture.log"), "expected failure")
-        false
-      end
+      build_succeeded = false
 
       expect { expect(fixture.execute).to be(false) }
         .to output(/No PDF file produced by LaTeX build/).to_stdout
@@ -406,7 +517,7 @@ RSpec.describe LatexTesting do
       allow_any_instance_of(LatexTesting::Assertion::Execution)
         .to receive(:require).with("hexapdf")
       expect(document_class).to receive(:open).once.and_call_original
-      expect(fixture).to receive(:build_raw).once.and_call_original
+      expect(fixture.instance_variable_get(:@build_callback)).to receive(:call).once.and_call_original
       expect(File).to receive(:read)
         .with(a_string_matching(/fixture\.log\z/)).once.and_call_original
 
@@ -429,21 +540,25 @@ RSpec.describe LatexTesting do
     end
   end
 
-  def create_fixture(directory, name)
+  def create_fixture(directory, name, build_callback: default_build_callback)
     File.write(File.join(directory, "fixture.tex"), "")
     fixture = LatexTesting::Fixture.new(
       name,
       output_dir: File.join(directory, name),
       input_dir: directory,
-      definition_file: File.join(directory, "tests.rb")
+      definition_file: File.join(directory, "tests.rb"),
+      build_callback: build_callback
     )
     fixture.file("fixture.tex")
-    fixture.define_singleton_method(:build_raw) do |_source, temp_dir|
+    fixture
+  end
+
+  def default_build_callback
+    lambda do |_source, temp_dir|
       File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
       File.write(File.join(temp_dir, "fixture.log"), "log")
-      true
+      { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
     end
-    fixture
   end
 
   def capture_stdout
@@ -465,15 +580,15 @@ RSpec.describe LatexTesting::Test do
         "Manual",
         output_dir: File.join(directory, "Manual"),
         input_dir: directory,
-        definition_file: File.join(directory, "tests.rb")
+        definition_file: File.join(directory, "tests.rb"),
+        build_callback: lambda do |_source, temp_dir|
+          File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
+          File.write(File.join(temp_dir, "fixture.log"), "log")
+          { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+        end
       )
       fixture.file("fixture.tex")
       test = fixture.manual_test("The title is visible")
-      fixture.define_singleton_method(:build_raw) do |_source, temp_dir|
-        File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
-        File.write(File.join(temp_dir, "fixture.log"), "log")
-        true
-      end
 
       expect { expect(fixture.execute).to be(true) }
         .to output(/The title is visible.*MANUAL TEST SKIPPED/m).to_stdout

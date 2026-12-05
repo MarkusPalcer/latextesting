@@ -6,11 +6,11 @@ The `LatexTesting` module caches parsed definition files by expanded filename
 to avoid evaluating declarations twice. The cached paths are loader state only;
 tests are registered globally by fixture name.
 
-- `parse_file(filename)` returns a cached list of fixtures when a path has
+- `parse_file(filename, project_root:, output_dir:, build_callback:)` returns a cached list of fixtures when a path has
   already been parsed. Otherwise it evaluates declarations in a
   `DefinitionContext`. If evaluation raises, fixtures registered from that
   file are removed and the error propagates.
-- `scan(base_dir)` searches recursively for `*tests.rb`, `*test.rb`, `test.rb`,
+- `scan(base_dir, project_root:, output_dir:, build_callback:)` searches recursively for `*tests.rb`, `*test.rb`, `test.rb`,
   and `tests.rb`. It de-duplicates and sorts the paths before parsing them, then
   returns their fixtures in declaration order. Fixture names must be globally
   unique, including across definition files.
@@ -29,6 +29,13 @@ tests are registered globally by fixture name.
   `<testsuite>` element represents a fixture, not a framework suite. Failed
   tests receive `<failure>` elements; skipped manual tests receive
   `<skipped>` elements and increment the JUnit skipped counts.
+
+`project_root:` and `output_dir:` make definition-relative output placement
+independent of the process working directory. They default to the directory
+captured as `LatexTesting::PROJECT_ROOT` when the library is loaded and its
+`out/` child. `build_callback:` defaults to
+`LatexTesting::BuildCallbacks.latexmk`; it can be any callable implementing the
+contract in [Build Lifecycle](build-lifecycle.md).
 
 Execution order is stable: files are parsed by sorted path, fixtures are
 registered in declaration order, and tests run in declaration order. A

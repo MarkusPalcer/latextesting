@@ -11,24 +11,25 @@ module MutationCoverageSpecHelpers
   FRAME_PROCESSOR =
     LatexTesting::Assertion::Execution::PDFExecution::FrameProcessor
 
-  def create_buildable_fixture(directory, name: "Fixture", file: "fixture.tex")
+  def create_buildable_fixture(directory, name: "Fixture", file: "fixture.tex", build_callback: nil)
     source = File.join(directory, file)
     FileUtils.mkdir_p(File.dirname(source))
     File.write(source, "")
 
+    build_callback ||= lambda do |_source_path, temp_dir|
+      basename = File.basename(file, File.extname(file))
+      File.write(File.join(temp_dir, "#{basename}.pdf"), "pdf")
+      File.write(File.join(temp_dir, "#{basename}.log"), "build log")
+      { success: true, pdf_filename: "#{basename}.pdf", log_filename: "#{basename}.log" }
+    end
     fixture = LatexTesting::Fixture.new(
       name,
       output_dir: File.join(directory, "out", name),
       input_dir: directory,
-      definition_file: File.join(directory, "tests.rb")
+      definition_file: File.join(directory, "tests.rb"),
+      build_callback: build_callback
     )
     fixture.file(file)
-    fixture.define_singleton_method(:build_raw) do |_source_path, temp_dir|
-      basename = File.basename(file, File.extname(file))
-      File.write(File.join(temp_dir, "#{basename}.pdf"), "pdf")
-      File.write(File.join(temp_dir, "#{basename}.log"), "build log")
-      true
-    end
     fixture
   end
 
@@ -443,7 +444,7 @@ RSpec.describe LatexTesting::DefinitionContext, mutant_expression: ["LatexTestin
       relative_output_dir =
         Pathname(filename).relative_path_from(LatexTesting::PROJECT_ROOT).to_s.delete_suffix(".rb")
       expect(fixture.instance_variable_get(:@output_dir))
-        .to eq(File.join(LatexTesting::OUT_DIR, relative_output_dir, "Card"))
+        .to eq(Pathname(File.join(LatexTesting::OUT_DIR, relative_output_dir, "Card")).cleanpath.to_s)
     end
   end
 
@@ -472,8 +473,15 @@ RSpec.describe LatexTesting::Fixture, mutant_expression: ["LatexTesting::Fixture
   include MutationCoverageSpecHelpers
 
   it "returns immediately for an empty test selection" do
-    fixture = described_class.new("Empty", output_dir: "out/Empty", input_dir: ".", definition_file: "tests.rb")
-    expect(fixture).not_to receive(:build_raw)
+    build_callback = ->(*) { raise "build callback should not run" }
+    fixture = described_class.new(
+      "Empty",
+      output_dir: "out/Empty",
+      input_dir: ".",
+      definition_file: "tests.rb",
+      build_callback: build_callback
+    )
+    expect(build_callback).not_to receive(:call)
     expect(Dir).not_to receive(:mktmpdir)
 
     expect(fixture.execute).to be(true)
@@ -503,7 +511,7 @@ RSpec.describe LatexTesting::Fixture, mutant_expression: ["LatexTesting::Fixture
       expect(Dir).to receive(:mktmpdir).with("latex-testing-").and_call_original
       expect(fixture).to receive(:execute_tests_in)
         .with(anything, [selected], { custom_option: true, user_interaction: true }).and_call_original
-      expect(fixture).to receive(:build_raw)
+      expect(fixture.instance_variable_get(:@build_callback)).to receive(:call)
         .with(File.join(directory, "fixture.tex"), anything).and_call_original
 
       expect do
@@ -576,11 +584,11 @@ RSpec.describe LatexTesting::Fixture, mutant_expression: ["LatexTesting::Fixture
         :Card,
         output_dir: File.join(directory, "out", "Card"),
         input_dir: directory,
-        definition_file: File.join(directory, "tests.rb")
+        definition_file: File.join(directory, "tests.rb"),
+        build_callback: ->(*) { { success: false, pdf_filename: "fixture.pdf", log_filename: "fixture.log" } }
       )
       fixture.file("fixture.tex")
       File.write(File.join(directory, "fixture.tex"), "")
-      fixture.define_singleton_method(:build_raw) { |_source, _temp_dir| false }
       first = fixture.test("First") { raise "not executed" }
       second = fixture.test("Second") { raise "not executed" }
 
@@ -610,12 +618,12 @@ RSpec.describe LatexTesting::Fixture, mutant_expression: ["LatexTesting::Fixture
 
   it "runs log assertions after an expected compilation failure" do
     Dir.mktmpdir do |directory|
-      fixture = create_buildable_fixture(directory)
-      fixture.expect_compilation_failure
-      fixture.define_singleton_method(:build_raw) do |_source, temp_dir|
+      callback = lambda do |_source, temp_dir|
         File.write(File.join(temp_dir, "fixture.log"), "expected diagnostic")
-        false
+        { success: false, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
       end
+      fixture = create_buildable_fixture(directory, build_callback: callback)
+      fixture.expect_compilation_failure
       log_test = fixture.requires_log("expected diagnostic")
 
       expect { expect(fixture.execute).to be(true) }
@@ -1090,7 +1098,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
         expect(File.basename(source)).to eq("card.tex")
         File.write(File.join(temp_dir, "card.pdf"), "new pdf")
         File.write(File.join(temp_dir, "card.log"), "new log")
-        true
+        { success: true, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
       output_log_path = File.join(File.dirname(output_pdf_path), "Card.log")
       FileUtils.mkdir_p(output_dir)
@@ -1112,7 +1120,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
     Dir.mktmpdir do |directory|
       builder, _output_dir, output_pdf_path = create_builder(directory, expect_failure: true) do |_source, temp_dir|
         File.write(File.join(temp_dir, "card.log"), "expected diagnostic")
-        false
+        { success: false, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
 
       expect(builder.build(File.join(directory, "temp"))).to be_nil
@@ -1122,7 +1130,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
 
     Dir.mktmpdir do |directory|
       builder, _output_dir, output_pdf_path = create_builder(directory) do |_source, _temp_dir|
-        false
+        { success: false, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
 
       expect(builder.build(File.join(directory, "temp"))).to eq("card.tex: Build did not pass")
@@ -1132,7 +1140,9 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
 
   it "reports missing sources and successful builds without PDFs" do
     Dir.mktmpdir do |directory|
-      builder, output_dir, output_pdf_path = create_builder(directory) { true }
+      builder, output_dir, output_pdf_path = create_builder(directory) do
+        { success: true, pdf_filename: "card.pdf", log_filename: "card.log" }
+      end
       FileUtils.rm_f(File.join(directory, "input", "card.tex"))
 
       expect(builder.build(File.join(directory, "temp"))).to eq("card.tex: card.tex not found")
@@ -1143,7 +1153,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
     Dir.mktmpdir do |directory|
       builder, _output_dir, output_pdf_path = create_builder(directory) do |_source, temp_dir|
         File.write(File.join(temp_dir, "card.log"), "compiler completed")
-        true
+        { success: true, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
 
       expect(builder.build(File.join(directory, "temp"))).to eq("card.tex: Build completed without producing a PDF")
@@ -1161,7 +1171,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
         output_dir: File.join(directory, "output", "Card"),
         output_pdf_path: File.join(directory, "output", "Card.pdf"),
         expect_compilation_failure: false,
-        build: ->(*) { true }
+        build: ->(*) { { success: true, pdf_filename: "card.pdf", log_filename: "card.log" } }
       )
 
       expect(builder.build(File.join(directory, "temp"))).to eq("Card: no .tex file given")
@@ -1171,7 +1181,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
       builder, _output_dir, output_pdf_path = create_builder(directory, expect_failure: true) do |_source, temp_dir|
         File.write(File.join(temp_dir, "card.pdf"), "pdf")
         File.write(File.join(temp_dir, "card.log"), "unexpected success")
-        true
+        { success: true, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
 
       expect(builder.build(File.join(directory, "temp"))).to eq("card.tex: Build passed unexpectedly")
@@ -1201,7 +1211,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
     Dir.mktmpdir do |directory|
       builder, _output_dir, output_pdf_path = create_builder(directory, expect_failure: true) do |_source, temp_dir|
         File.write(File.join(temp_dir, "card.log"), "expected diagnostic")
-        false
+        { success: false, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
       FileUtils.mkdir_p(File.dirname(output_pdf_path))
       File.write(output_pdf_path, "stale pdf")
@@ -1215,7 +1225,7 @@ RSpec.describe LatexTesting::Fixture::Builder, mutant_expression: ["LatexTesting
     Dir.mktmpdir do |directory|
       builder, output_dir = create_builder(directory, file: "chapter/card.tex") do |_source, temp_dir|
         File.write(File.join(temp_dir, "card.pdf"), "pdf")
-        true
+        { success: true, pdf_filename: "card.pdf", log_filename: "card.log" }
       end
 
       expect(builder.build(File.join(directory, "temp"))).to be_nil

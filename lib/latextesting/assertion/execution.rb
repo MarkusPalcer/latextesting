@@ -9,20 +9,21 @@ module LatexTesting
       include RSpec::Matchers
       include BoundaryMatchers
 
-      def initialize(temp_dir, file, output_pdf_path: nil, user_interaction: false)
+      def initialize(temp_dir, file, output_pdf_path: nil, log_path: nil, user_interaction: false)
         @temp_dir = temp_dir
         @file = file
         @output_pdf_path = output_pdf_path
+        @log_path = log_path
         @user_interaction = user_interaction
       end
 
       def log
         return @log unless @log.nil?
 
-        temp_log = temp_file(".log")
-        raise "No log file produced by LaTeX build" unless File.file?(temp_log)
+        log_path = @log_path || temp_file(".log")
+        raise "No log file produced by LaTeX build" unless File.file?(log_path)
 
-        @log = File.read(temp_log)
+        @log = File.read(log_path)
       end
 
       def pdf_path

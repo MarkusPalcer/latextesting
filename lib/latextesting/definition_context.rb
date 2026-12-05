@@ -5,9 +5,12 @@ module LatexTesting
   class DefinitionContext
     attr_reader :filename, :fixtures
 
-    def initialize(filename, fixtures)
+    def initialize(filename, fixtures, project_root: PROJECT_ROOT, output_dir: OUT_DIR, build_callback: nil)
       @filename = File.expand_path(filename)
       @fixtures = fixtures
+      @project_root = Pathname(project_root).expand_path
+      @output_dir = Pathname(output_dir).absolute? ? Pathname(output_dir) : @project_root.join(output_dir)
+      @build_callback = build_callback
     end
 
     def fixture(name, &block)
@@ -30,15 +33,16 @@ module LatexTesting
         name,
         output_dir: File.join(base_dir, name.to_s),
         input_dir: File.dirname(@filename),
-        definition_file: @filename
+        definition_file: @filename,
+        build_callback: @build_callback
       )
     end
 
     def output_base
-      relative_path = Pathname(@filename).relative_path_from(PROJECT_ROOT)
+      relative_path = Pathname(@filename).relative_path_from(@project_root)
 
       relative_path = relative_path.sub(/\.rb\z/, "")
-      File.join(OUT_DIR, relative_path)
+      @output_dir.join(relative_path).to_s
     end
   end
 end

@@ -5,11 +5,14 @@ module LatexTesting
   class Fixture
     attr_reader :name, :tests, :definition_file
 
-    def initialize(name, output_dir:, input_dir:, definition_file:)
+    def initialize(name, output_dir:, input_dir:, definition_file:, build_callback: nil)
       @name = name.to_s
       @output_dir = output_dir
       @input_dir = input_dir
       @definition_file = definition_file
+      @build_callback = build_callback || ->(source, directory) { BuildCallbacks.latexmk(source, directory) }
+      raise ArgumentError, "build_callback must respond to call" unless @build_callback.respond_to?(:call)
+
       @expect_compilation_failure = false
       @tests = []
       @test_names = []
@@ -68,28 +71,30 @@ module LatexTesting
     end
 
     def execute_tests_in(temp_dir, tests, options)
-      failure_message = build(temp_dir)
+      failure_message, log_path = build(temp_dir)
       return fail_tests(tests, failure_message, options.fetch(:output, :verbose)) if failure_message
 
       execution = Assertion::Execution.new(
         temp_dir,
         @file,
         output_pdf_path: @output_pdf_path,
+        log_path: log_path,
         user_interaction: options[:user_interaction]
       )
       tests.each { |test| test.execute(execution, output: options.fetch(:output, :verbose)) }
     end
 
     def build(temp_dir)
-      Builder.new(
+      builder = Builder.new(
         name: @name,
         file: @file,
         input_dir: @input_dir,
         output_dir: @output_dir,
         output_pdf_path: @output_pdf_path,
         expect_compilation_failure: @expect_compilation_failure,
-        build: ->(source, directory) { build_raw(source, directory) }
-      ).build(temp_dir)
+        build: @build_callback
+      )
+      [builder.build(temp_dir), builder.log_path]
     end
 
     def fail_tests(tests, message, output)

@@ -10,7 +10,7 @@ execution:
    execution units.
 2. A `Fixture` selects one `.tex` source and owns named `Test` objects. Test
    names are unique within the fixture.
-3. The host's `build_raw` helper compiles a fixture once. Each test then
+3. A fixture's configured build callback compiles it once. Each test then
    evaluates its block independently in the fixture's shared
    `Assertion::Execution` context, so one failed test does not skip later
    tests.
@@ -33,6 +33,6 @@ graphics state, then groups only supported rectangular outlines. Unit
 conversion is provided by the page proxy and accounts for the page's
 `/UserUnit`; the test uses the target-unit constant.
 
-The framework does not select or invoke a LaTeX compiler itself. The host
-application supplies `build_raw`; see [Build Lifecycle](build-lifecycle.md)
-for the contract.
+The framework provides a default `latexmk` callback and accepts a custom
+callback when scanning definitions. See
+[Build Lifecycle](build-lifecycle.md) for the contract and lifecycle.

@@ -10,17 +10,29 @@ workflow.
 
 ## Using the Runner API Directly
 
-For a host application that manages its own task, load the gem and use the
-public runner methods:
+LatexTesting can run directly without a host task or Rake integration. Load
+the gem and use the public runner methods:
 
 ```ruby
 require "latextesting"
 
-fixtures = LatexTesting.scan("test")
+project_root = File.expand_path("path/to/project")
+fixtures = LatexTesting.scan(
+  File.join(project_root, "test"),
+  project_root: project_root,
+  output_dir: File.join(project_root, "out")
+)
 LatexTesting.run
 ```
 
 `scan` recursively discovers recognized definition files and returns fixtures.
+The built-in `LatexTesting::BuildCallbacks.latexmk` callback is used by
+default; it requires a working `latexmk` command and TeX Live installation.
+Pass `build_callback:` to `scan` to use a different compiler. The callback
+receives the original source path and a temporary output directory, and
+returns a Hash with `success`, `pdf_filename`, and `log_filename`. The
+filenames are relative to the temporary directory; LatexTesting validates and
+copies the artifacts into its configured output tree.
 Pass a fixture to `run` to execute all of its tests, or pass one of its tests
 to run just that test (the fixture is still compiled):
 
@@ -28,6 +40,17 @@ to run just that test (the fixture is still compiled):
 LatexTesting.run(fixture: fixtures.first)
 LatexTesting.run(test: fixtures.first.tests.first)
 ```
+
+## Runtime Requirements
+
+LatexTesting is intended to run in a TeX Live Docker container or devcontainer.
+The built-in callback requires Ruby 3.2 or newer, the installed Ruby gem
+dependencies, the `latexmk` executable, and a TeX Live installation with the
+packages used by the source files. Install the gem dependencies with Bundler;
+the gem declares HexaPDF for PDF inspection and RSpec expectations for test
+execution. When building a development image, include Ruby headers and native
+build tools if any bundled gems need compilation. A smaller TeX image must
+install `latexmk` and the TeX packages required by the test fixtures.
 
 Pass options to select output, enable manual visual tests, and choose the JUnit
 XML report path:

@@ -9,6 +9,6 @@ Choose a guide based on your role:
   [developer guide](developer/README.md) documents the implementation and
   development workflow.
 
-LatexTesting delegates LaTeX compilation to its host project. The
-[build lifecycle guide](developer/build-lifecycle.md) documents the host
-compiler contract.
+LatexTesting includes a `latexmk` build callback and accepts custom compiler
+callbacks. The [build lifecycle guide](developer/build-lifecycle.md) documents
+the callback contract and artifact handling.

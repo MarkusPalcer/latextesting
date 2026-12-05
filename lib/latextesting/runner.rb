@@ -14,9 +14,11 @@ module LatexTesting
   @fixtures = {}
 
   class << self
-    def parse_file(filename)
+    def parse_file(filename, project_root: PROJECT_ROOT, output_dir: OUT_DIR, build_callback: nil)
       filename = File.expand_path(filename)
-      @parsed_files.fetch(filename) { parse_new_file(filename) }
+      @parsed_files.fetch(filename) do
+        parse_new_file(filename, project_root: project_root, output_dir: output_dir, build_callback: build_callback)
+      end
     end
 
     def register_fixture(fixture)
@@ -29,8 +31,15 @@ module LatexTesting
       @fixtures[fixture.name] = fixture
     end
 
-    def scan(base_dir)
-      definition_files(base_dir).flat_map { |filename| parse_file(filename) }
+    def scan(base_dir, project_root: PROJECT_ROOT, output_dir: OUT_DIR, build_callback: nil)
+      definition_files(base_dir).flat_map do |filename|
+        parse_file(
+          filename,
+          project_root: project_root,
+          output_dir: output_dir,
+          build_callback: build_callback
+        )
+      end
     end
 
     def run(options = nil, fixture: nil, test: nil, **run_options)
@@ -66,12 +75,12 @@ module LatexTesting
       end
     end
 
-    def parse_new_file(filename)
+    def parse_new_file(filename, **context_options)
       fixtures = []
       @parsed_files[filename] = fixtures
 
-      source = File.read(filename)
-      DefinitionContext.new(filename, fixtures).instance_eval(source, filename)
+      context = DefinitionContext.new(filename, fixtures, **context_options)
+      context.instance_eval(File.read(filename), filename)
 
       fixtures
     rescue StandardError
