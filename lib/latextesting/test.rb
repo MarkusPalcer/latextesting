@@ -12,21 +12,28 @@ module LatexTesting
       @manual = manual
     end
 
-    def execute(execution)
-      print "    #{@name} - "
+    def execute(execution, output: :verbose)
+      print "    #{@name} - " if output == :verbose
       @failure_message = nil
-      report_result(execute_block(execution))
+      report_result(execute_block(execution), output)
       true
     rescue RSpec::Expectations::ExpectationNotMetError, StandardError => e
       message = @manual ? e.message : "#{@name}: #{e.message}"
-      fail(message, prefix: false)
+      fail(message, prefix: false, output: output)
     end
 
-    def fail(message, prefix: true)
-      print "    #{@name} - " if prefix
+    def fail(message, prefix: true, output: :verbose)
+      print "    #{@name} - " if prefix && output == :verbose
       @result = :failed
       @failure_message = message
-      puts "#{RED}FAIL#{RESET}: #{message}"
+      case output
+      when :verbose
+        puts "#{RED}FAIL#{RESET}: #{message}"
+      when :test
+        puts "#{RED}FAIL#{RESET}"
+      when :short
+        print "#{RED}F#{RESET}"
+      end
       false
     end
 
@@ -38,20 +45,27 @@ module LatexTesting
       execution.instance_exec(&@block)
     end
 
-    def report_result(result)
+    def report_result(result, output)
       case result
       when :manual_test_skipped
-        print_result(YELLOW, "MANUAL TEST SKIPPED", :manual_test_skipped)
+        print_result(YELLOW, "MANUAL TEST SKIPPED", :manual_test_skipped, output, "SKIP", "S")
       when :manual_test_passed
-        print_result(GREEN, "PASSED", :passed)
+        print_result(GREEN, "PASSED", :passed, output, "PASS", ".")
       else
-        print_result(GREEN, "PASS", :passed)
+        print_result(GREEN, "PASS", :passed, output, "PASS", ".")
       end
     end
 
-    def print_result(color, message, result)
+    def print_result(color, message, result, output, status, short_status)
       @result = result
-      puts "#{color}#{message}#{RESET}"
+      case output
+      when :verbose
+        puts "#{color}#{message}#{RESET}"
+      when :test
+        puts "#{color}#{status}#{RESET}"
+      when :short
+        print "#{color}#{short_status}#{RESET}"
+      end
     end
   end
 end

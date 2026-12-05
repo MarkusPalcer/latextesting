@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rexml/document"
+require "stringio"
 
 RSpec.describe LatexTesting do
   before do
@@ -89,14 +90,21 @@ RSpec.describe LatexTesting do
       first.test("Other") {}
       second = create_fixture(directory, "Second")
       second.test("Second test") {}
+      options = {
+        out_folder: "out",
+        output: :short,
+        summary: false,
+        failures: false,
+        junit_report: File.join(directory, "testresults.xml")
+      }
 
-      expect(first).to receive(:execute).with({ out_folder: "out" }, tests: first.tests)
+      expect(first).to receive(:execute).with(options, tests: first.tests)
       expect(second).not_to receive(:execute)
-      described_class.run({ out_folder: "out" }, fixture: first)
+      described_class.run(options, fixture: first)
 
-      expect(first).to receive(:execute).with({ out_folder: "out" }, tests: [selected_test])
+      expect(first).to receive(:execute).with(options, tests: [selected_test])
       expect(second).not_to receive(:execute)
-      described_class.run({ out_folder: "out" }, test: selected_test)
+      described_class.run(options, test: selected_test)
 
     end
   end
@@ -126,7 +134,7 @@ RSpec.describe LatexTesting do
       fixture.test("After failure") { log }
       report = File.join(directory, "reports", "testresults.xml")
 
-      expect { described_class.run({ junit_report: report }, fixture: fixture) }
+      expect { described_class.run({ output: :verbose, junit_report: report }, fixture: fixture) }
         .to output(/MANUAL TEST SKIPPED.*Failure - .*FAIL.*Failure: actual.*After failure - .*PASS/m).to_stdout
 
       document = REXML::Document.new(File.read(report))
@@ -147,6 +155,133 @@ RSpec.describe LatexTesting do
     end
   end
 
+  it "uses short output by default and prints failures before the summary" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Short output")
+      fixture.test("Passed test") {}
+      fixture.test("Failed test") { raise("failure details") }
+      fixture.manual_test("Skipped test")
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run({ junit_report: report }, fixture: fixture)
+      end
+
+      expect(output).to start_with(
+        "#{LatexTesting::GREEN}.#{LatexTesting::RESET}" \
+        "#{LatexTesting::RED}F#{LatexTesting::RESET}" \
+        "#{LatexTesting::YELLOW}S#{LatexTesting::RESET}\n"
+      )
+      expect(output).to include("#{LatexTesting::RED}Failures:#{LatexTesting::RESET}\n")
+      expect(output).to include(
+        "#{LatexTesting::RED}  Short output / Failed test: failure details#{LatexTesting::RESET}\n"
+      )
+      expect(output).to include(
+        "#{LatexTesting::GREEN}1 test succeeded#{LatexTesting::RESET}, " \
+        "#{LatexTesting::RED}1 test failed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::YELLOW}1 test skipped#{LatexTesting::RESET} " \
+        "(#{LatexTesting::RED}50%#{LatexTesting::RESET} success rate)"
+      )
+      expect(output.index("Failures:")).to be < output.index("succeeded")
+    end
+  end
+
+  it "prints only test statuses in test output mode" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Test output")
+      fixture.test("Passed test") {}
+      fixture.test("Failed test") { raise("failure details") }
+      fixture.manual_test("Skipped test")
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run(
+          { output: :test, summary: false, failures: false, junit_report: report },
+          fixture: fixture
+        )
+      end
+
+      expect(output).to eq(
+        "#{LatexTesting::GREEN}PASS#{LatexTesting::RESET}\n" \
+        "#{LatexTesting::RED}FAIL#{LatexTesting::RESET}\n" \
+        "#{LatexTesting::YELLOW}SKIP#{LatexTesting::RESET}\n"
+      )
+    end
+  end
+
+  it "prints one result-count line per fixture in fixture output mode" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Fixture output")
+      fixture.test("Passed test") {}
+      fixture.test("Failed test") { raise("failure details") }
+      fixture.manual_test("Skipped test")
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run(
+          { output: :fixture, summary: false, failures: false, junit_report: report },
+          fixture: fixture
+        )
+      end
+
+      expect(output).to eq(
+        "Fixture output: #{LatexTesting::GREEN}1 passed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::RED}1 failed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::YELLOW}1 skipped#{LatexTesting::RESET}\n"
+      )
+    end
+  end
+
+  it "keeps final failures and summary when quieting progress output" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Quiet output")
+      fixture.test("Passed test") {}
+      fixture.test("Failed test") { raise("failure details") }
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run(
+          { output: :quiet, junit_report: report },
+          fixture: fixture
+        )
+      end
+
+      expect(output).not_to include("Passed test")
+      expect(output).to include(
+        "#{LatexTesting::RED}  Quiet output / Failed test: failure details#{LatexTesting::RESET}"
+      )
+      expect(output).to include(
+        "#{LatexTesting::GREEN}1 test succeeded#{LatexTesting::RESET}, " \
+        "#{LatexTesting::RED}1 test failed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::YELLOW}0 tests skipped#{LatexTesting::RESET}"
+      )
+    end
+  end
+
+  it "writes the default JUnit report in the current directory" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Default report")
+      fixture.test("Passed test") {}
+
+      Dir.chdir(directory) do
+        output = capture_stdout do
+          described_class.run(
+            { output: :quiet, summary: false, failures: false },
+            fixture: fixture
+          )
+        end
+
+        expect(output).to be_empty
+        expect(File).to exist(File.join(directory, "testresults.xml"))
+      end
+    end
+  end
+
+  it "rejects an unsupported output mode" do
+    expect { described_class.run(output: :unknown) }
+      .to raise_error(ArgumentError, "unsupported output mode: unknown")
+  end
+
   it "reports only a selected test" do
     Dir.mktmpdir do |directory|
       fixture = create_fixture(directory, "Fixture")
@@ -154,7 +289,7 @@ RSpec.describe LatexTesting do
       fixture.test("Other") { log }
       report = File.join(directory, "testresults.xml")
 
-      expect { described_class.run({ junit_report: report }, test: selected_test) }
+      expect { described_class.run({ output: :verbose, junit_report: report }, test: selected_test) }
         .to output(/Selected.*PASS/m).to_stdout
 
       document = REXML::Document.new(File.read(report))
@@ -307,6 +442,16 @@ RSpec.describe LatexTesting do
       true
     end
     fixture
+  end
+
+  def capture_stdout
+    output = StringIO.new
+    original_stdout = $stdout
+    $stdout = output
+    yield
+    output.string
+  ensure
+    $stdout = original_stdout
   end
 end
 

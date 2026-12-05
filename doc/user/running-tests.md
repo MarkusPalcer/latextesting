@@ -29,11 +29,17 @@ LatexTesting.run(fixture: fixtures.first)
 LatexTesting.run(test: fixtures.first.tests.first)
 ```
 
-Pass options to enable manual visual tests or write a JUnit XML report:
+Pass options to select output, enable manual visual tests, and choose the JUnit
+XML report path:
 
 ```ruby
 LatexTesting.run(user_interaction: true)
-LatexTesting.run(junit_report: "out/testresults.xml")
+LatexTesting.run(
+  output: :short,
+  summary: true,
+  failures: true,
+  junit_report: "out/testresults.xml"
+)
 ```
 
 Manual tests are skipped by default and count as passed in the XML report.
@@ -42,9 +48,21 @@ prompt for `yes`/`y` or `no`/`n`. A yes response prints `PASSED`; a no
 response fails that test. A fixture build failure or unexpected compilation
 result fails its selected tests; a failed test does not stop later tests.
 
-When `junit_report` is set to a filename, each run overwrites that file with a
-JUnit XML report containing only the tests executed in that run. JUnit
-`<testsuite>` elements represent fixtures.
+`output` accepts `:verbose`, `:test`, `:fixture`, `:short`, or `:quiet`.
+`:verbose` preserves the detailed per-test output; `:test` prints only
+`PASS`/`FAIL`/`SKIP` per test; `:fixture` prints one outcome-count line per
+fixture; `:short` prints `.`/`F`/`S` without separators and is the default.
+`:quiet` suppresses progress output, while enabled final failure details and
+the summary are still printed. The `summary` and `failures` options default to
+`true`; failures are listed before the summary. The success rate divides
+successful tests by executed tests, excluding skips. With no executed tests,
+the rate is `n/a`. Statuses are colorized consistently in every output mode:
+success is green, failure is red, and skip is yellow.
+
+Each run overwrites the JUnit XML report with only the tests executed in that
+run. The report option is `junit_report`; when omitted, it writes
+`testresults.xml` in the current working directory. JUnit `<testsuite>`
+elements represent fixtures.
 
 To load one particular definition file instead, use `LatexTesting.parse_file`
 and then call `LatexTesting.run`.

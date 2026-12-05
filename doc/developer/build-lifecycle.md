@@ -26,11 +26,13 @@ stored beside the PDF with a `.log` extension (for example,
 definition file and fixture name. The output root is `out/` under the current
 project directory.
 
-`Test#execute` catches `StandardError`, prints `PASS`, `PASSED`,
-`MANUAL TEST SKIPPED`, or `FAIL`, and returns a Boolean. A skipped manual test
-counts as a passing test in JUnit. A fixture-level build failure or unexpected
-build result marks each selected test failed and prevents test blocks from
-running.
+`Test#execute` catches `StandardError`, records each result, and renders it
+according to the runner's output mode. `:verbose` prints the detailed status
+lines; `:test`, `:fixture`, `:short`, and `:quiet` use the corresponding
+compact progress behavior. A skipped manual test is tracked separately for
+console summaries but counts as a passing test in JUnit. A fixture-level build
+failure or unexpected build result marks each selected test failed and
+prevents test blocks from running.
 
 The PDF is copied to the fixture's persistent output path before tests run.
 `pdf_path` and `generated_pdf` use that copied file, while `log` reads the

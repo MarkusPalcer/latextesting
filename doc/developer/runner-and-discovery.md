@@ -19,11 +19,16 @@ tests are registered globally by fixture name.
   fixture is compiled once per invocation; selecting one test still builds
   that test's fixture. If both selectors are supplied, the test must belong to
   the fixture. The cache is not cleared and individual results are not
-  aggregated into a process status. If `options[:junit_report]` is set to a
-  filename, the run overwrites it with JUnit XML containing selected tests.
-  JUnit's required `<testsuite>` element represents a fixture, not a framework
-  suite. Failed tests receive `<failure>` elements; skipped manual tests count
-  as passing cases.
+  aggregated into a process status. Output defaults to `:short`; `:verbose`
+  preserves per-test detail, `:test` prints one status per test, `:fixture`
+  prints per-fixture counts, and `:quiet` suppresses progress. `summary` and
+  `failures` default to `true`; final failure details precede the summary.
+  Skipped tests are excluded from the success-rate denominator. The run always
+  overwrites the JUnit XML report at `options[:junit_report]`, defaulting to
+  `testresults.xml` in the current working directory. JUnit's required
+  `<testsuite>` element represents a fixture, not a framework suite. Failed
+  tests receive `<failure>` elements; skipped manual tests count as passing
+  cases in JUnit.
 
 Execution order is stable: files are parsed by sorted path, fixtures are
 registered in declaration order, and tests run in declaration order. A

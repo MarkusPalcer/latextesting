@@ -8,6 +8,7 @@ module LatexTesting
     **/test.rb
     **/tests.rb
   ].freeze
+  OUTPUT_MODES = %i[verbose test fixture short quiet].freeze
 
   @parsed_files = {}
   @fixtures = {}
@@ -36,6 +37,8 @@ module LatexTesting
       options = (options || {}).merge(run_options)
       raise ArgumentError, "suite selection has been removed; use fixture" if options.key?(:suite)
 
+      options = { output: :short, summary: true, failures: true }.merge(options)
+      validate_options(options)
       validate_selection(fixture, test)
 
       selected_fixtures = select_fixtures(fixture, test)
@@ -43,10 +46,25 @@ module LatexTesting
         selected.execute(options, tests: tests_for(selected, test))
       end
 
+      print "\n" if options[:output] == :short && selected_tests(selected_fixtures, test).any?
+      print_failures(selected_fixtures, test) if options[:failures]
+      print_summary(selected_fixtures, test) if options[:summary]
       write_report(options, selected_fixtures, test)
     end
 
     private
+
+    def validate_options(options)
+      unless OUTPUT_MODES.include?(options[:output])
+        raise ArgumentError, "unsupported output mode: #{options[:output]}"
+      end
+
+      %i[summary failures].each do |option|
+        next if [true, false].include?(options[option])
+
+        raise ArgumentError, "#{option} must be true or false"
+      end
+    end
 
     def parse_new_file(filename)
       fixtures = []
@@ -98,10 +116,55 @@ module LatexTesting
       end
     end
 
-    def write_report(options, fixtures, test)
-      filename = options[:junit_report]
-      return unless filename
+    def selected_tests(fixtures, test)
+      fixtures.flat_map { |selected| tests_for(selected, test) }
+    end
 
+    def print_failures(fixtures, test)
+      failed_tests = fixtures.flat_map do |selected|
+        tests_for(selected, test).filter_map do |test_case|
+          next unless test_case.result == :failed
+
+          message = test_case.failure_message.to_s
+          detail = message.start_with?("#{test_case.name}: ") ? message : "#{test_case.name}: #{message}"
+          "  #{selected.name} / #{detail}"
+        end
+      end
+      return if failed_tests.empty?
+
+      puts "#{RED}Failures:#{RESET}"
+      failed_tests.each { |failure| puts "#{RED}#{failure}#{RESET}" }
+    end
+
+    def print_summary(fixtures, test)
+      tests = selected_tests(fixtures, test)
+      succeeded = tests.count { |test_case| test_case.result == :passed }
+      failed = tests.count { |test_case| test_case.result == :failed }
+      skipped = tests.count { |test_case| test_case.result == :manual_test_skipped }
+      executed = succeeded + failed
+      rate = if executed.zero?
+               "n/a"
+             else
+               color = failed.zero? ? GREEN : RED
+               "#{color}#{(100.0 * succeeded / executed).round}%#{RESET}"
+             end
+
+      puts "#{summary_count(succeeded, 'test', 'succeeded', GREEN)}, " \
+           "#{summary_count(failed, 'test', 'failed', RED)}, " \
+           "#{summary_count(skipped, 'test', 'skipped', YELLOW)} " \
+           "(#{rate} success rate)"
+    end
+
+    def count_label(count, noun)
+      "#{count} #{noun}#{'s' unless count == 1}"
+    end
+
+    def summary_count(count, noun, outcome, color)
+      "#{color}#{count_label(count, noun)} #{outcome}#{RESET}"
+    end
+
+    def write_report(options, fixtures, test)
+      filename = options[:junit_report] || "testresults.xml"
       JUnitReport.write(filename, report_fixtures(fixtures, test))
     end
   end

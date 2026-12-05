@@ -318,21 +318,36 @@ RSpec.describe LatexTesting, mutant_expression: ["LatexTesting*"] do
       second = create_buildable_fixture(directory, name: "Second")
       described_class.register_fixture(first)
       described_class.register_fixture(second)
-      expect(first).to receive(:execute).with({}, tests: first.tests)
-      expect(second).to receive(:execute).with({}, tests: second.tests)
+      options = {
+        output: :short,
+        summary: false,
+        failures: false,
+        junit_report: File.join(directory, "testresults.xml")
+      }
+      expect(first).to receive(:execute).with(options, tests: first.tests)
+      expect(second).to receive(:execute).with(options, tests: second.tests)
 
-      described_class.run
+      described_class.run(options)
     end
   end
 
   it "accepts a test when it belongs to the explicitly selected fixture" do
-    fixture = LatexTesting::Fixture.new(
-      "Selected", output_dir: "out/Selected", input_dir: ".", definition_file: "tests.rb"
-    )
-    test = fixture.test("Test") {}
-    expect(fixture).to receive(:execute).with({ out_folder: "out" }, tests: [test])
+    Dir.mktmpdir do |directory|
+      fixture = LatexTesting::Fixture.new(
+        "Selected", output_dir: "out/Selected", input_dir: ".", definition_file: "tests.rb"
+      )
+      test = fixture.test("Test") {}
+      options = {
+        out_folder: "out",
+        output: :short,
+        summary: false,
+        failures: false,
+        junit_report: File.join(directory, "testresults.xml")
+      }
+      expect(fixture).to receive(:execute).with(options, tests: [test])
 
-    described_class.run({ out_folder: "out" }, fixture: fixture, test: test)
+      described_class.run(options, fixture: fixture, test: test)
+    end
   end
 
   it "reports both definition files when fixture names collide" do

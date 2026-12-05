@@ -42,11 +42,16 @@ module LatexTesting
 
     def execute(options = {}, tests: @tests, **run_options)
       options = options.merge(run_options)
-      return true if tests.empty?
+      output = options.fetch(:output, :verbose)
+      if tests.empty?
+        print_fixture_summary(tests) if output == :fixture
+        return true
+      end
 
-      puts "  #{@name}"
+      puts "  #{@name}" if output == :verbose
       Dir.mktmpdir("latex-testing-") { |temp_dir| execute_tests_in(temp_dir, tests, options) }
 
+      print_fixture_summary(tests) if output == :fixture
       tests.none? { |test| test.result == :failed }
     end
 
@@ -64,7 +69,7 @@ module LatexTesting
 
     def execute_tests_in(temp_dir, tests, options)
       failure_message = build(temp_dir)
-      return fail_tests(tests, failure_message) if failure_message
+      return fail_tests(tests, failure_message, options.fetch(:output, :verbose)) if failure_message
 
       execution = Assertion::Execution.new(
         temp_dir,
@@ -72,7 +77,7 @@ module LatexTesting
         output_pdf_path: @output_pdf_path,
         user_interaction: options[:user_interaction]
       )
-      tests.each { |test| test.execute(execution) }
+      tests.each { |test| test.execute(execution, output: options.fetch(:output, :verbose)) }
     end
 
     def build(temp_dir)
@@ -87,8 +92,17 @@ module LatexTesting
       ).build(temp_dir)
     end
 
-    def fail_tests(tests, message)
-      tests.each { |test| test.fail(message) }
+    def fail_tests(tests, message, output)
+      tests.each { |test| test.fail(message, output: output) }
+    end
+
+    def print_fixture_summary(tests)
+      passed = tests.count { |test| test.result == :passed }
+      failed = tests.count { |test| test.result == :failed }
+      skipped = tests.count { |test| test.result == :manual_test_skipped }
+      puts "#{@name}: #{GREEN}#{passed} passed#{RESET}, " \
+           "#{RED}#{failed} failed#{RESET}, " \
+           "#{YELLOW}#{skipped} skipped#{RESET}"
     end
   end
 end
