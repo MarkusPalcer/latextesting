@@ -42,7 +42,7 @@ module LatexTesting
         "tests" => tests.length.to_s,
         "failures" => tests.count { |test| test.result == :failed }.to_s,
         "errors" => "0",
-        "skipped" => "0"
+        "skipped" => tests.count { |test| test.result == :manual_test_skipped }.to_s
       }
     end
 
@@ -52,7 +52,7 @@ module LatexTesting
         "tests" => tests.length.to_s,
         "failures" => tests.count { |test| test.result == :failed }.to_s,
         "errors" => "0",
-        "skipped" => "0"
+        "skipped" => tests.count { |test| test.result == :manual_test_skipped }.to_s
       }
     end
 
@@ -62,11 +62,14 @@ module LatexTesting
         "classname" => fixture_name,
         "name" => test.name
       )
-      return unless test.result == :failed
-
-      message = test.failure_message.to_s
-      failure = test_element.add_element("failure", "message" => message)
-      failure.text = message
+      case test.result
+      when :failed
+        message = test.failure_message.to_s
+        failure = test_element.add_element("failure", "message" => message)
+        failure.text = message
+      when :manual_test_skipped
+        test_element.add_element("skipped")
+      end
     end
   end
 end

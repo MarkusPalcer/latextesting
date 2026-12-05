@@ -30,9 +30,9 @@ project directory.
 according to the runner's output mode. `:verbose` prints the detailed status
 lines; `:test`, `:fixture`, `:short`, and `:quiet` use the corresponding
 compact progress behavior. A skipped manual test is tracked separately for
-console summaries but counts as a passing test in JUnit. A fixture-level build
-failure or unexpected build result marks each selected test failed and
-prevents test blocks from running.
+console summaries and is marked skipped in JUnit. A fixture-level build failure
+or unexpected build result marks each selected test failed and prevents test
+blocks from running.
 
 The PDF is copied to the fixture's persistent output path before tests run.
 `pdf_path` and `generated_pdf` use that copied file, while `log` reads the

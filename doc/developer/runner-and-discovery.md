@@ -27,8 +27,8 @@ tests are registered globally by fixture name.
   overwrites the JUnit XML report at `options[:junit_report]`, defaulting to
   `testresults.xml` in the current working directory. JUnit's required
   `<testsuite>` element represents a fixture, not a framework suite. Failed
-  tests receive `<failure>` elements; skipped manual tests count as passing
-  cases in JUnit.
+  tests receive `<failure>` elements; skipped manual tests receive
+  `<skipped>` elements and increment the JUnit skipped counts.
 
 Execution order is stable: files are parsed by sorted path, fixtures are
 registered in declaration order, and tests run in declaration order. A

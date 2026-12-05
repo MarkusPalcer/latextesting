@@ -742,8 +742,9 @@ RSpec.describe LatexTesting::JUnitReport, mutant_expression: ["LatexTesting::JUn
     test_result = Struct.new(:name, :result, :failure_message)
     passing = test_result.new("visible", :passed, nil)
     failing = test_result.new("valid & <safe>", :failed, "bad & <value>")
+    skipped = test_result.new("not evaluated", :manual_test_skipped, nil)
     fixtures = [
-      { name: "Card & <front>", tests: [passing, failing] },
+      { name: "Card & <front>", tests: [passing, failing, skipped] },
       { name: "Back", tests: [] }
     ]
 
@@ -754,27 +755,29 @@ RSpec.describe LatexTesting::JUnitReport, mutant_expression: ["LatexTesting::JUn
 
     expect(document.xml_decl.version).to eq("1.0")
     expect(document.xml_decl.encoding).to eq("UTF-8")
-    expect(root.attributes["tests"]).to eq("2")
+    expect(root.attributes["tests"]).to eq("3")
     expect(root.attributes["failures"]).to eq("1")
     expect(root.attributes["errors"]).to eq("0")
-    expect(root.attributes["skipped"]).to eq("0")
+    expect(root.attributes["skipped"]).to eq("1")
     expect(suites.map { |suite| suite.attributes["name"] }).to eq(["Card & <front>", "Back"])
-    expect(suites.first.attributes["tests"]).to eq("2")
+    expect(suites.first.attributes["tests"]).to eq("3")
     expect(suites.first.attributes["failures"]).to eq("1")
+    expect(suites.first.attributes["skipped"]).to eq("1")
     expect(suites.last.attributes["tests"]).to eq("0")
     expect(cases.first.elements["failure"]).to be_nil
-    expect(cases.last.attributes["classname"]).to eq("Card & <front>")
-    expect(cases.last.attributes["name"]).to eq("valid & <safe>")
-    expect(cases.last.elements["failure"].attributes["message"]).to eq("bad & <value>")
-    expect(cases.last.elements["failure"].text).to eq("bad & <value>")
-    expect(described_class.summary_attributes([passing, failing]))
-      .to eq("tests" => "2", "failures" => "1", "errors" => "0", "skipped" => "0")
+    expect(cases[1].attributes["classname"]).to eq("Card & <front>")
+    expect(cases[1].attributes["name"]).to eq("valid & <safe>")
+    expect(cases[1].elements["failure"].attributes["message"]).to eq("bad & <value>")
+    expect(cases[1].elements["failure"].text).to eq("bad & <value>")
+    expect(cases.last.elements["skipped"]).not_to be_nil
+    expect(described_class.summary_attributes([passing, failing, skipped]))
+      .to eq("tests" => "3", "failures" => "1", "errors" => "0", "skipped" => "1")
     expect(described_class.fixture_attributes({ name: :Card }, [passing])["name"]).to eq("Card")
-    attributes = described_class.fixture_attributes({ name: :Card }, [passing])
-    expect(attributes["tests"]).to eq("1")
+    attributes = described_class.fixture_attributes({ name: :Card }, [passing, skipped])
+    expect(attributes["tests"]).to eq("2")
     expect(attributes["failures"]).to eq("0")
     expect(attributes["errors"]).to eq("0")
-    expect(attributes["skipped"]).to eq("0")
+    expect(attributes["skipped"]).to eq("1")
     missing_message = test_result.new("Missing failure details", :failed, nil)
     missing_message_document = described_class.build_document([{ name: "Card", tests: [missing_message] }])
     expect(missing_message_document.elements["testsuites/testsuite/testcase/failure"].attributes["message"])

@@ -144,11 +144,13 @@ RSpec.describe LatexTesting do
 
       expect(fixture_element.attributes["tests"]).to eq("3")
       expect(fixture_element.attributes["failures"]).to eq("1")
+      expect(fixture_element.attributes["skipped"]).to eq("1")
       expect(fixture_element.attributes["name"]).to eq("Suite & <group>")
       expect(document.root.attributes["tests"]).to eq("3")
+      expect(document.root.attributes["skipped"]).to eq("1")
       expect(test_cases.map { |test_case| test_case.attributes["name"] })
         .to eq(["The title is visible", "Failure", "After failure"])
-      expect(test_cases.first.elements["skipped"]).to be_nil
+      expect(test_cases.first.elements["skipped"]).not_to be_nil
       expect(failure.attributes["message"]).to eq("Failure: actual & <text>")
       expect(failure.text).to eq("Failure: actual & <text>")
       expect(fixture.tests.last.result).to eq(:passed)

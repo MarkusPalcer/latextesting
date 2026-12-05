@@ -42,7 +42,7 @@ LatexTesting.run(
 )
 ```
 
-Manual tests are skipped by default and count as passed in the XML report.
+Manual tests are skipped by default and recorded as skipped in the XML report.
 Interactive runs show each test description and the persistent PDF path, then
 prompt for `yes`/`y` or `no`/`n`. A yes response prints `PASSED`; a no
 response fails that test. A fixture build failure or unexpected compilation
