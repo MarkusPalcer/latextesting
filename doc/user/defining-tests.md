@@ -3,8 +3,9 @@
 [← User Guide](README.md)
 
 LatexTesting discovers Ruby definition files alongside the LaTeX fixtures
-they use. The common layout is a `tests.rb` file and one or more `.tex`
-fixtures in each test directory.
+they use. The recommended layout gives each fixture a definition file named
+after its `.tex` source, such as `01-basic-tests.rb` beside `01-basic.tex`.
+Aggregate files containing multiple fixtures are also supported.
 
 A definition file declares named fixtures. Fixture names must be unique
 across all discovered definition files. Each fixture selects one `.tex` file

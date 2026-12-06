@@ -33,6 +33,14 @@ that forward HexaPDF page methods and add:
   measurement or all four edges of a `LatexTesting::Boundary`, applying the
   page's `/UserUnit`. Use `LatexTesting::TargetUnit::MILLIMETERS` for
   millimeters.
+- `page.to_image(dpi: 300)` — rasterizes this page with Ghostscript and returns
+  a `ChunkyPNG::Image`, so tests can inspect dimensions and pixels without
+  parsing a format-specific byte stream. Pass a positive integer `dpi` to
+  change the resolution. This method requires the `gs` executable.
+
+`ChunkyPNG::Image` provides format-independent pixel access through
+`image[x, y]`; for example, use `ChunkyPNG::Color.r(image[x, y])` to inspect
+the red component of a pixel.
 
 `LatexTesting::Boundary` represents `left`, `top`, `right`, and `bottom` edges;
 its `width` and `height` are positive differences. Use the `be_within` matcher

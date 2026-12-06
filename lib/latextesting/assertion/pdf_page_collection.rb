@@ -8,8 +8,9 @@ module LatexTesting
         class PageCollection
           include Enumerable
 
-          def initialize(pages)
+          def initialize(pages, pdf_path: nil)
             @pages = pages
+            @pdf_path = pdf_path
             @page_proxies = {}.compare_by_identity
           end
 
@@ -43,8 +44,20 @@ module LatexTesting
             else
               return page unless page.respond_to?(:box)
 
-              @page_proxies[page] ||= Page.new(page)
+              @page_proxies[page] ||= Page.new(
+                page,
+                pdf_path: @pdf_path,
+                page_number: page_number(page)
+              )
             end
+          end
+
+          def page_number(page)
+            @pages.each_with_index do |candidate, index|
+              return index + 1 if candidate.equal?(page)
+            end
+
+            raise ArgumentError, "Page is not part of this PDF page collection"
           end
         end
       end

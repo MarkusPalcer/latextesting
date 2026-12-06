@@ -15,7 +15,7 @@ Hello, LaTeX!
 \end{document}
 ```
 
-Create `test/unit/example/tests.rb`:
+Create `test/unit/example/hello-tests.rb`:
 
 ```ruby
 fixture "Hello document" do
@@ -27,10 +27,10 @@ fixture "Hello document" do
 end
 ```
 
-The `.tex` path is relative to `tests.rb`. The named test block can use
-`generated_pdf` to inspect the compiled document through HexaPDF. Each
-definition file may declare many fixtures; their names must be unique across
-the project.
+The `.tex` path is relative to `hello-tests.rb`. The named test block can use
+`generated_pdf` to inspect the compiled document through HexaPDF. A definition
+file may declare multiple fixtures, but a fixture-specific filename makes it
+easy to find the test associated with each `.tex` file.
 
 Run the definition with the host project's configured test command. See
 [Running Tests](running-tests.md) for the public runner API.

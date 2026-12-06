@@ -8,8 +8,34 @@ module LatexTesting
         class Page
           Boundary = LatexTesting::Boundary
 
-          def initialize(page)
+          def initialize(page, pdf_path: nil, page_number: nil)
             @page = page
+            @pdf_path = pdf_path
+            @page_number = page_number
+          end
+
+          def to_image(dpi: 300)
+            raise ArgumentError, "dpi must be a positive integer" unless dpi.is_a?(Integer) && dpi.positive?
+            raise "PDF source path is required to render a page image" unless @pdf_path && @page_number
+
+            require "chunky_png"
+            require "open3"
+            require "tempfile"
+
+            Tempfile.create(["latextesting-page", ".png"]) do |image_file|
+              image_file.close
+              _stdout, stderr, status = Open3.capture3(
+                "gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE",
+                "-sDEVICE=png16m", "-r#{dpi}",
+                "-dFirstPage=#{@page_number}", "-dLastPage=#{@page_number}",
+                "-sOutputFile=#{image_file.path}", @pdf_path
+              )
+              unless status.success?
+                raise "Ghostscript could not rasterize PDF page #{@page_number}: #{stderr}"
+              end
+
+              ChunkyPNG::Image.from_file(image_file.path)
+            end
           end
 
           def boundary

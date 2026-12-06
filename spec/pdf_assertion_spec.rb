@@ -2,6 +2,7 @@
 
 require "latextesting"
 require "hexapdf"
+require "tmpdir"
 
 module PDFAssertionSpecHelpers
   FRAME_MUTANT_SUBJECTS = [
@@ -65,6 +66,33 @@ RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::Page do
       .to eq([10, 20, 610, 820])
     expect([proxy.boundary.width, proxy.boundary.height]).to eq([600, 800])
     expect(proxy.convert_unit(72, LatexTesting::TargetUnit::MILLIMETERS)).to eq(50.8)
+  end
+
+  it "renders the selected page as a ChunkyPNG image" do
+    Dir.mktmpdir do |directory|
+      pdf_path = File.join(directory, "pages.pdf")
+      document = HexaPDF::Document.new
+      [[1, 0, 0], [0, 0, 0]].each do |color|
+        page = document.pages.add
+        page[:MediaBox] = [0, 0, 72, 72]
+        page.canvas.fill_color(*color)
+          .rectangle(0, 0, 72, 72).fill
+      end
+      document.write(pdf_path)
+
+      execution = double(pdf_path: pdf_path)
+      pages = LatexTesting::Assertion::Execution::PDFExecution.new(
+        execution,
+        HexaPDF::Document.open(pdf_path)
+      ).pages
+      first_image = pages[0].to_image(dpi: 72)
+      second_image = pages[1].to_image(dpi: 72)
+
+      expect(first_image).to be_a(ChunkyPNG::Image)
+      expect([first_image.width, first_image.height]).to eq([72, 72])
+      expect(ChunkyPNG::Color.r(first_image[36, 36])).to be_positive
+      expect(ChunkyPNG::Color.r(second_image[36, 36])).to eq(0)
+    end
   end
 end
 

@@ -11,7 +11,8 @@ module LatexTesting
         end
 
         def pages
-          @pages ||= PageCollection.new(@document.pages)
+          pdf_path = @execution.pdf_path if @execution.respond_to?(:pdf_path)
+          @pages ||= PageCollection.new(@document.pages, pdf_path: pdf_path)
         end
 
         def method_missing(name, *arguments, **keywords, &block)
