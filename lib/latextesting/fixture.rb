@@ -5,7 +5,7 @@ module LatexTesting
   class Fixture
     attr_reader :name, :tests, :definition_file
 
-    def initialize(name, output_dir:, input_dir:, definition_file:, build_callback: nil)
+    def initialize(name, output_dir:, input_dir:, definition_file:, build_callback: nil, build_timeout: nil)
       @name = name.to_s
       @output_dir = output_dir
       @input_dir = input_dir
@@ -14,6 +14,7 @@ module LatexTesting
       raise ArgumentError, "build_callback must respond to call" unless @build_callback.respond_to?(:call)
 
       @expect_compilation_failure = false
+      @build_timeout = build_timeout
       @tests = []
       @test_names = []
       @output_pdf_path = File.join(File.dirname(@output_dir), "#{@name}.pdf")
@@ -31,6 +32,10 @@ module LatexTesting
 
     def file(value)
       @file = value
+    end
+
+    def build_timeout(value)
+      @build_timeout = value
     end
 
     def expect_compilation_failure
@@ -52,6 +57,7 @@ module LatexTesting
       end
 
       puts "  #{@name}" if output == :verbose
+      @resolved_build_timeout = Duration.to_seconds(options[:build_timeout] || @build_timeout)
       Dir.mktmpdir("latex-testing-") { |temp_dir| execute_tests_in(temp_dir, tests, options) }
 
       print_fixture_summary(tests) if output == :fixture
@@ -92,7 +98,8 @@ module LatexTesting
         output_dir: @output_dir,
         output_pdf_path: @output_pdf_path,
         expect_compilation_failure: @expect_compilation_failure,
-        build: @build_callback
+        build: @build_callback,
+        build_timeout: @resolved_build_timeout
       )
       [builder.build(temp_dir), builder.log_path]
     end

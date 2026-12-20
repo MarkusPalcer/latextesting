@@ -31,6 +31,24 @@ basename; the runner uses the returned filenames for PDF and log access. A
 missing `latexmk` executable is reported as a build failure with an explicit
 diagnostic.
 
+## Build Timeout
+
+Each fixture has a build timeout that limits how long the build callback may
+run. The timeout defaults to 120 seconds and can be configured per fixture with
+the `build_timeout` DSL method or globally via the `build_timeout` option to
+`LatexTesting.run`. `Runner.run` options take precedence over fixture-level
+settings.
+
+Accepted forms:
+* Integer — treated as seconds, e.g. `30`
+* String with unit — e.g. `"30s"`, `"5m"`, `"1h30s"`
+* String without unit — treated as seconds, e.g. `"90"`
+
+When the build callback exceeds the timeout, `Timeout::Error` is raised and all
+tests in the fixture are marked failed with a message like
+`Build timed out after 30 seconds`. No test blocks are executed for that
+fixture.
+
 Successful PDFs are copied once per fixture to a sibling file named after the
 fixture (for example, `out/test/.../A6 Geometry.pdf`). Failed build logs are
 stored beside the PDF with a `.log` extension (for example,

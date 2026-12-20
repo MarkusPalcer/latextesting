@@ -197,4 +197,24 @@ RSpec.describe LatexTesting::Assertion::Execution do
     expect(execution.be_within(boundary).matches?(boundary)).to be(true)
     expect(execution.be_within(0.01).of(0.5).matches?(0.5)).to be(true)
   end
+
+  it "reads from an explicit log_path when one is supplied" do
+    Dir.mktmpdir do |directory|
+      log_path = File.join(directory, "explicit.log")
+      File.write(log_path, "explicit log content")
+      execution = described_class.new(directory, "fixture.tex", log_path: log_path)
+
+      expect(execution.log).to eq("explicit log content")
+    end
+  end
+
+  it "falls back to a temp log file when no log_path is supplied" do
+    Dir.mktmpdir do |directory|
+      log_path = File.join(directory, "fixture.log")
+      File.write(log_path, "temp log content")
+      execution = described_class.new(directory, "chapter/fixture.tex")
+
+      expect(execution.log).to eq("temp log content")
+    end
+  end
 end

@@ -73,6 +73,10 @@ module LatexTesting
 
         raise ArgumentError, "#{option} must be true or false"
       end
+
+      return unless options.key?(:build_timeout)
+
+      Duration.to_seconds(options[:build_timeout])
     end
 
     def parse_new_file(filename, **context_options)

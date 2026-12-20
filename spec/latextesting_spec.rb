@@ -226,6 +226,38 @@ RSpec.describe LatexTesting do
     end
   end
 
+  it "scopes failures and summary to the selected test" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Scoped")
+      passing = fixture.test("Passing") {}
+      failing = fixture.test("Failing") { raise "boom" }
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run({ output: :verbose, junit_report: report }, test: failing)
+      end
+
+      expect(output).to include("boom")
+      expect(failing.result).to eq(:failed)
+      expect(passing.result).to be_nil
+      expect(fixture.tests.map(&:result)).to eq([nil, :failed])
+    end
+  end
+
+  it "prints a trailing newline in short output only when tests were selected" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Trailing")
+      fixture.test("Only test") {}
+      report = File.join(directory, "testresults.xml")
+
+      output = capture_stdout do
+        described_class.run({ output: :short, junit_report: report }, fixture: fixture)
+      end
+
+      expect(output).to end_with("\n")
+    end
+  end
+
   it "rejects the removed suite selector explicitly" do
     expect { described_class.run(suite: Object.new) }
       .to raise_error(ArgumentError, "suite selection has been removed; use fixture")
@@ -422,6 +454,78 @@ RSpec.describe LatexTesting do
     end
   end
 
+  it "marks every test in a fixture failed when the build times out" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, _temp_dir|
+        sleep 10
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Build timeout", build_callback: callback, build_timeout: 1)
+      fixture.test("First") {}
+      fixture.test("Second") {}
+
+      expect { expect(fixture.execute).to be(false) }
+        .to output(/First - .*FAIL.*timed out after 1 second.*Second - .*FAIL.*timed out after 1 second/m)
+        .to_stdout
+      expect(fixture.tests.map(&:result)).to eq(%i[failed failed])
+    end
+  end
+
+  it "accepts build_timeout as a duration string via the Fixture DSL" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, _temp_dir|
+        sleep 10
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "DSL timeout", build_callback: callback)
+      fixture.build_timeout("2s")
+      fixture.test("First") {}
+
+      expect { expect(fixture.execute).to be(false) }
+        .to output(/timed out after 2 seconds/).to_stdout
+      expect(fixture.tests.first.result).to eq(:failed)
+    end
+  end
+
+  it "accepts build_timeout as an Integer via Runner.run options" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, _temp_dir|
+        sleep 10
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Option timeout", build_callback: callback)
+      fixture.test("First") {}
+
+      described_class.run(
+        { build_timeout: 1, output: :quiet, summary: false, failures: false },
+        fixture: fixture
+      )
+      expect(fixture.tests.first.result).to eq(:failed)
+      expect(fixture.tests.first.failure_message).to include("timed out after 1 second")
+    end
+  end
+
+  it "uses the default build timeout when none is set" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
+        File.write(File.join(temp_dir, "fixture.log"), "log")
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Default timeout", build_callback: callback)
+      fixture.test("First") {}
+
+      expect { expect(fixture.execute).to be(true) }
+        .to output(/First - .*PASS/).to_stdout
+    end
+  end
+
+  it "rejects invalid build_timeout in Runner.run options" do
+    expect do
+      described_class.run(build_timeout: "not-a-duration")
+    end.to raise_error(ArgumentError, /Invalid duration string/)
+  end
+
   it "runs named log tests after an expected compilation failure" do
     Dir.mktmpdir do |directory|
       callback = lambda do |_source, temp_dir|
@@ -540,14 +644,63 @@ RSpec.describe LatexTesting do
     end
   end
 
-  def create_fixture(directory, name, build_callback: default_build_callback)
+  it "passes build_timeout through to the fixture builder" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, _temp_dir|
+        sleep 10
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Builder timeout", build_callback: callback)
+      fixture.test("First") {}
+
+      expect { fixture.execute(build_timeout: 1) }.to output(/timed out after 1 second/).to_stdout
+      expect(fixture.tests.first.result).to eq(:failed)
+    end
+  end
+
+  it "fails all tests with the build error message when the build errors" do
+    Dir.mktmpdir do |directory|
+      fixture = LatexTesting::Fixture.new(
+        "Build error",
+        output_dir: File.join(directory, "Build error"),
+        input_dir: directory,
+        definition_file: File.join(directory, "tests.rb")
+      )
+      fixture.test("First") {}
+      fixture.test("Second") {}
+
+      expect { expect(fixture.execute).to be(false) }
+        .to output(/First - .*FAIL.*no \.tex file given.*Second - .*FAIL.*no \.tex file given/m)
+        .to_stdout
+      expect(fixture.tests.map(&:result)).to eq(%i[failed failed])
+    end
+  end
+
+  it "prints the fixture summary with passed, failed, and skipped counts" do
+    Dir.mktmpdir do |directory|
+      fixture = create_fixture(directory, "Summary fixture")
+      fixture.test("Passing") {}
+      fixture.test("Failing") { raise "boom" }
+      fixture.manual_test("Skipped")
+
+      output = capture_stdout { fixture.execute(output: :fixture) }
+      expect(output).to eq(
+        "Summary fixture: #{LatexTesting::GREEN}1 passed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::RED}1 failed#{LatexTesting::RESET}, " \
+        "#{LatexTesting::YELLOW}1 skipped#{LatexTesting::RESET}\n"
+      )
+    end
+  end
+
+  def create_fixture(directory, name, build_callback: default_build_callback, build_timeout: nil)
     File.write(File.join(directory, "fixture.tex"), "")
     fixture = LatexTesting::Fixture.new(
       name,
       output_dir: File.join(directory, name),
       input_dir: directory,
       definition_file: File.join(directory, "tests.rb"),
-      build_callback: build_callback
+      build_callback: build_callback,
+      build_timeout: build_timeout
     )
     fixture.file("fixture.tex")
     fixture

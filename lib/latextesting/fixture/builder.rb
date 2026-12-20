@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 module LatexTesting
   class Fixture
     # Handles the compile and artifact lifecycle for a fixture.
@@ -15,6 +17,7 @@ module LatexTesting
         @output_log_path = File.join(File.dirname(@output_pdf_path), "#{@name}.log")
         @expect_compilation_failure = configuration.fetch(:expect_compilation_failure)
         @build = configuration.fetch(:build)
+        @build_timeout = configuration.fetch(:build_timeout, Duration::DEFAULT_BUILD_TIMEOUT)
       end
 
       def build(temp_dir)
@@ -30,10 +33,18 @@ module LatexTesting
       private
 
       def execute_build(source, temp_dir)
-        build_result = normalize_build_result(@build.call(source, temp_dir), temp_dir)
+        build_result = if @build_timeout
+                         Timeout.timeout(@build_timeout) do
+                           normalize_build_result(@build.call(source, temp_dir), temp_dir)
+                         end
+                       else
+                         normalize_build_result(@build.call(source, temp_dir), temp_dir)
+                       end
         @log_path = build_result.fetch(:log_path)
         validate_build_result(build_result.fetch(:success))
         persist_build(build_result)
+      rescue Timeout::Error
+        raise "Build timed out after #{@build_timeout} seconds"
       end
 
       def report_build_error(error, temp_dir)

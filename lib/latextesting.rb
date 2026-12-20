@@ -4,10 +4,12 @@ require_relative "latextesting/version"
 
 require "fileutils"
 require "pathname"
+require "timeout"
 require "tmpdir"
 
 require_relative "latextesting/error"
 require_relative "latextesting/boundary"
+require_relative "latextesting/duration"
 require_relative "latextesting/assertion/boundary_matchers"
 require_relative "latextesting/assertion/execution"
 require_relative "latextesting/target_unit"

@@ -52,6 +52,15 @@ RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::PageCollection 
     expect(collection.first.box(:media).width).to be_positive
     expect(collection.each_with_index.map { |_page, index| index }).to eq([0])
   end
+
+  it "passes through non-page objects and raises for pages outside the collection" do
+    collection = described_class.new(HexaPDF::Document.new.pages)
+    odd = Object.new
+
+    expect(collection.send(:wrap, odd)).to equal(odd)
+    expect { collection.send(:page_number, odd) }
+      .to raise_error(ArgumentError, /not part of this PDF page collection/)
+  end
 end
 
 RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::Page do
@@ -66,6 +75,23 @@ RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::Page do
       .to eq([10, 20, 610, 820])
     expect([proxy.boundary.width, proxy.boundary.height]).to eq([600, 800])
     expect(proxy.convert_unit(72, LatexTesting::TargetUnit::MILLIMETERS)).to eq(50.8)
+  end
+
+  it "converts a Boundary using UserUnit and rejects invalid conversion arguments" do
+    page = HexaPDF::Document.new.pages.add
+    page[:UserUnit] = 2
+    proxy = described_class.new(page)
+    boundary = LatexTesting::Boundary.new(left: 72, top: 72, right: 144, bottom: 144)
+
+    converted = proxy.convert_unit(boundary, LatexTesting::TargetUnit::MILLIMETERS)
+    expect(converted).to be_a(LatexTesting::Boundary)
+    expect([converted.left, converted.top, converted.right, converted.bottom])
+      .to eq([50.8, 50.8, 101.6, 101.6])
+
+    expect { proxy.convert_unit(boundary, "0.5") }
+      .to raise_error(ArgumentError, /target unit must be numeric/)
+    expect { proxy.convert_unit("72", 0.5) }
+      .to raise_error(ArgumentError, /value must be numeric/)
   end
 
   it "renders the selected page as a ChunkyPNG image" do
@@ -92,6 +118,39 @@ RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::Page do
       expect([first_image.width, first_image.height]).to eq([72, 72])
       expect(ChunkyPNG::Color.r(first_image[36, 36])).to be_positive
       expect(ChunkyPNG::Color.r(second_image[36, 36])).to eq(0)
+    end
+  end
+
+  it "passes the temp file path (not the file object) to Ghostscript" do
+    Dir.mktmpdir do |directory|
+      pdf_path = File.join(directory, "pages.pdf")
+      document = HexaPDF::Document.new
+      page = document.pages.add
+      page[:MediaBox] = [0, 0, 72, 72]
+      page.canvas.fill_color(1, 0, 0).rectangle(0, 0, 72, 72).fill
+      document.write(pdf_path)
+
+      execution = double(pdf_path: pdf_path)
+      pages = LatexTesting::Assertion::Execution::PDFExecution.new(
+        execution,
+        HexaPDF::Document.open(pdf_path)
+      ).pages
+
+      captured_cmd = nil
+      allow(Open3).to receive(:capture3) do |*args|
+        captured_cmd = args
+        [nil, "", instance_double(Process::Status, success?: true)]
+      end
+      allow(ChunkyPNG::Image).to receive(:from_file).and_return(ChunkyPNG::Image.new(72, 72, ChunkyPNG::Color::WHITE))
+
+      pages[0].to_image(dpi: 72)
+
+      output_file_arg = captured_cmd.find { |arg| arg.is_a?(String) && arg.start_with?("-sOutputFile=") }
+      expect(output_file_arg).not_to be_nil
+      output_path = output_file_arg.delete_prefix("-sOutputFile=")
+      expect(output_path).to end_with(".png")
+      expect(output_path).not_to start_with("#<File:")
+      expect(File.dirname(output_path)).to eq(Dir.tmpdir)
     end
   end
 end

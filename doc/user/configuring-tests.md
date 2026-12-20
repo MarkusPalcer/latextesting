@@ -12,6 +12,7 @@ result. Use these methods in the block:
 | `test(name) { ... }` | Adds a named automated test to run after compilation. |
 | `manual_test(description)` | Adds a named manual visual test. |
 | `requires_log(substring)` | Adds a named test checking that the compiler log includes a substring. |
+| `build_timeout(seconds_or_duration)` | Sets the maximum build time for this fixture. Accepts an Integer (seconds) or a duration String like `"30s"`, `"5m"`, or `"1h30s"`. Defaults to 120 seconds. When exceeded, all tests in the fixture fail with a timeout message. |
 
 Fixture names must be unique across definition files. Test names must be
 unique within a fixture. Select an existing `.tex` file with `file` before

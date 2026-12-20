@@ -55,8 +55,8 @@ execution. When building a development image, include Ruby headers and native
 build tools if any bundled gems need compilation. A smaller TeX image must
 install `latexmk` and the TeX packages required by the test fixtures.
 
-Pass options to select output, enable manual visual tests, and choose the JUnit
-XML report path:
+Pass options to select output, enable manual visual tests, choose the JUnit
+XML report path, and set the build timeout:
 
 ```ruby
 LatexTesting.run(user_interaction: true)
@@ -64,9 +64,16 @@ LatexTesting.run(
   output: :short,
   summary: true,
   failures: true,
-  junit_report: "out/testresults.xml"
+  junit_report: "out/testresults.xml",
+  build_timeout: "5m"
 )
 ```
+
+`build_timeout` accepts an Integer (seconds) or a duration String like
+`"30s"`, `"5m"`, or `"1h30s"`. The default is 120 seconds. When a build
+exceeds the timeout, every test in that fixture fails with a timeout message.
+The option can also be set per fixture with the `build_timeout` method inside a
+fixture block; `Runner.run` options take precedence.
 
 Manual tests are skipped by default and recorded as skipped in the XML report.
 Interactive runs show each test description and the persistent PDF path, then
