@@ -11,6 +11,7 @@ module LatexTesting
     module_function
 
     DEFAULT_BUILD_TIMEOUT = 120 # seconds
+    UNIT_MULTIPLIER = { "s" => 1, "m" => 60, "h" => 3600 }.freeze
 
     def to_seconds(value)
       case value
@@ -29,14 +30,7 @@ module LatexTesting
       str = str.strip
       return str.to_i if str.match?(/\A\d+\z/)
 
-      total = 0
-      str.scan(/(\d+)\s*([smh])/) do |num, unit|
-        total += case unit
-                 when "s" then num.to_i
-                 when "m" then num.to_i * 60
-                 when "h" then num.to_i * 3600
-                 end
-      end
+      total = str.scan(/(\d+)\s*([smh])/).sum { |num, unit| UNIT_MULTIPLIER[unit] * num.to_i }
 
       raise ArgumentError, "Invalid duration string: #{str.inspect}" if total.zero?
 
