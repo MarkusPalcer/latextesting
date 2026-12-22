@@ -17,7 +17,12 @@ module LatexTesting
       @build_timeout = build_timeout
       @tests = []
       @test_names = []
-      @output_pdf_path = File.join(File.dirname(@output_dir), "#{@name}.pdf")
+      @output_pdf_path = File.join(File.dirname(@output_dir), "#{filesystem_name}.pdf")
+    end
+
+    # Name safe for use in file system paths (directory and file names).
+    def filesystem_name
+      LatexTesting.sanitize_filename(@name)
     end
 
     def test(name, &block)

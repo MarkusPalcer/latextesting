@@ -14,7 +14,7 @@ module LatexTesting
         @input_dir = configuration.fetch(:input_dir)
         @output_dir = configuration.fetch(:output_dir)
         @output_pdf_path = configuration.fetch(:output_pdf_path)
-        @output_log_path = File.join(File.dirname(@output_pdf_path), "#{@name}.log")
+        @output_log_path = File.join(File.dirname(@output_pdf_path), "#{LatexTesting.sanitize_filename(@name)}.log")
         @expect_compilation_failure = configuration.fetch(:expect_compilation_failure)
         @build = configuration.fetch(:build)
         @build_timeout = configuration.fetch(:build_timeout, Duration::DEFAULT_BUILD_TIMEOUT)

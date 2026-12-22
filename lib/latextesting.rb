@@ -35,4 +35,13 @@ module LatexTesting
 
   PROJECT_ROOT = Pathname(Dir.pwd).realpath.freeze
   OUT_DIR = PROJECT_ROOT.join("out").freeze
+
+  # Characters invalid in filenames on Windows or Linux.
+  INVALID_FILENAME_CHARS = %r![<>:"/\\|?*\x00]!.freeze
+
+  # Replaces characters invalid in filenames on Windows or Linux with underscores,
+  # so fixture names can safely be used as directory and file names.
+  def self.sanitize_filename(name)
+    name.to_s.gsub(INVALID_FILENAME_CHARS, "_")
+  end
 end

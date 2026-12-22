@@ -13,6 +13,33 @@ RSpec.describe LatexTesting do
     expect(LatexTesting::VERSION).not_to be nil
   end
 
+  describe ".sanitize_filename" do
+    it "replaces colon with underscore" do
+      expect(LatexTesting.sanitize_filename("Integration: Multiple Child Types"))
+        .to eq("Integration_ Multiple Child Types")
+    end
+
+    it "replaces Windows-invalid characters" do
+      expect(LatexTesting.sanitize_filename('a<b>c"d|e?f*g'))
+        .to eq("a_b_c_d_e_f_g")
+    end
+
+    it "replaces path separators" do
+      expect(LatexTesting.sanitize_filename("a/b\\c"))
+        .to eq("a_b_c")
+    end
+
+    it "replaces null bytes" do
+      expect(LatexTesting.sanitize_filename("a\0b"))
+        .to eq("a_b")
+    end
+
+    it "leaves safe names unchanged" do
+      expect(LatexTesting.sanitize_filename("Normal Name"))
+        .to eq("Normal Name")
+    end
+  end
+
   it "loads fixture and test classes without file or suite model classes" do
     expect(described_class::DefinitionContext).to be_a(Class)
     expect(described_class::Fixture).to be_a(Class)
@@ -584,6 +611,22 @@ RSpec.describe LatexTesting do
         .to output(/No PDF file produced by LaTeX build/).to_stdout
       expect(File.file?(File.join(directory, "Stale PDF.pdf"))).to be(false)
       expect(File.read(File.join(directory, "Stale PDF.log"))).to eq("expected failure")
+    end
+  end
+
+  it "sanitizes fixture names used in file paths" do
+    Dir.mktmpdir do |directory|
+      callback = lambda do |_source, temp_dir|
+        File.write(File.join(temp_dir, "fixture.pdf"), "pdf")
+        File.write(File.join(temp_dir, "fixture.log"), "log")
+        { success: true, pdf_filename: "fixture.pdf", log_filename: "fixture.log" }
+      end
+      fixture = create_fixture(directory, "Integration: Multiple Child Types", build_callback: callback)
+      fixture.test("A test") {}
+
+      expect { expect(fixture.execute).to be(true) }
+        .to output(/A test.*PASS/m).to_stdout
+      expect(File).to exist(File.join(directory, "Integration_ Multiple Child Types.pdf"))
     end
   end
 

@@ -31,7 +31,7 @@ module LatexTesting
       base_dir = output_base
       Fixture.new(
         name,
-        output_dir: File.join(base_dir, name.to_s),
+        output_dir: File.join(base_dir, LatexTesting.sanitize_filename(name)),
         input_dir: File.dirname(@filename),
         definition_file: @filename,
         build_callback: @build_callback
