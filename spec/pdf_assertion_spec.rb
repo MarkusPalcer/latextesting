@@ -102,7 +102,7 @@ RSpec.describe LatexTesting::Assertion::Execution::PDFExecution::Page do
         page = document.pages.add
         page[:MediaBox] = [0, 0, 72, 72]
         page.canvas.fill_color(*color)
-          .rectangle(0, 0, 72, 72).fill
+            .rectangle(0, 0, 72, 72).fill
       end
       document.write(pdf_path)
 

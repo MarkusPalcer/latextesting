@@ -158,7 +158,8 @@ RSpec.describe LatexTesting::VSCodeBridge do
   it "includes the fixture id and serialized test in a run result" do
     Dir.mktmpdir do |directory|
       write_definitions(directory)
-      discovery = described_class.handle(request_for(directory, "operation" => "discover"), build_callback: build_callback)
+      discovery = described_class.handle(request_for(directory, "operation" => "discover"),
+                                         build_callback: build_callback)
       fixture = discovery.fetch("files").first.fetch("fixtures").first
       ids = fixture.fetch("tests").map { |test| test.fetch("id") }
 
@@ -177,7 +178,8 @@ RSpec.describe LatexTesting::VSCodeBridge do
   it "expands a fixture id to all of its tests" do
     Dir.mktmpdir do |directory|
       write_definitions(directory)
-      discovery = described_class.handle(request_for(directory, "operation" => "discover"), build_callback: build_callback)
+      discovery = described_class.handle(request_for(directory, "operation" => "discover"),
+                                         build_callback: build_callback)
       fixture_id = discovery.fetch("files").first.fetch("fixtures").first.fetch("id")
 
       response = described_class.handle(
@@ -206,7 +208,8 @@ RSpec.describe LatexTesting::VSCodeBridge do
   it "serializes files grouped by definition file" do
     Dir.mktmpdir do |directory|
       write_definitions(directory)
-      response = described_class.handle(request_for(directory, "operation" => "discover"), build_callback: build_callback)
+      response = described_class.handle(request_for(directory, "operation" => "discover"),
+                                        build_callback: build_callback)
       file = response.fetch("files").first
 
       expect(file.fetch("id")).to eq("file:test/tests.rb")
@@ -229,7 +232,8 @@ RSpec.describe LatexTesting::VSCodeBridge do
         end
       RUBY
 
-      response = described_class.handle(request_for(directory, "operation" => "discover"), build_callback: build_callback)
+      response = described_class.handle(request_for(directory, "operation" => "discover"),
+                                        build_callback: build_callback)
       paths = response.fetch("files").map { |file| file.fetch("path") }
       expect(paths.sort).to eq(["test/other_tests.rb", "test/tests.rb"])
     end
