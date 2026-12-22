@@ -64,9 +64,7 @@ module LatexTesting
     private
 
     def validate_options(options)
-      unless OUTPUT_MODES.include?(options[:output])
-        raise ArgumentError, "unsupported output mode: #{options[:output]}"
-      end
+      raise ArgumentError, "unsupported output mode: #{options[:output]}" unless OUTPUT_MODES.include?(options[:output])
 
       %i[summary failures].each do |option|
         next if [true, false].include?(options[option])
@@ -162,14 +160,14 @@ module LatexTesting
                "#{color}#{(100.0 * succeeded / executed).round}%#{RESET}"
              end
 
-      puts "#{summary_count(succeeded, 'test', 'succeeded', GREEN)}, " \
-           "#{summary_count(failed, 'test', 'failed', RED)}, " \
-           "#{summary_count(skipped, 'test', 'skipped', YELLOW)} " \
+      puts "#{summary_count(succeeded, "test", "succeeded", GREEN)}, " \
+           "#{summary_count(failed, "test", "failed", RED)}, " \
+           "#{summary_count(skipped, "test", "skipped", YELLOW)} " \
            "(#{rate} success rate)"
     end
 
     def count_label(count, noun)
-      "#{count} #{noun}#{'s' unless count == 1}"
+      "#{count} #{noun}#{"s" unless count == 1}"
     end
 
     def summary_count(count, noun, outcome, color)

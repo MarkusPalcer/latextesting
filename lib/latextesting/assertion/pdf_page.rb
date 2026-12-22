@@ -30,9 +30,7 @@ module LatexTesting
                 "-dFirstPage=#{@page_number}", "-dLastPage=#{@page_number}",
                 "-sOutputFile=#{image_file.path}", @pdf_path
               )
-              unless status.success?
-                raise "Ghostscript could not rasterize PDF page #{@page_number}: #{stderr}"
-              end
+              raise "Ghostscript could not rasterize PDF page #{@page_number}: #{stderr}" unless status.success?
 
               ChunkyPNG::Image.from_file(image_file.path)
             end
